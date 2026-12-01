@@ -144,6 +144,7 @@ def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = 
         is_white = bg_class == AppStyle.MAIN_BG
         card_effects = f'{AppStyle.BORDER_CLEAN} {AppStyle.SHADOW_SMOOTH}' if is_white else ''
         
-        with ui.column().classes(f'p-8 {bg_class} {card_effects} {AppStyle.ROUNDED_LARGE} h-full grow overflow-auto {AppStyle.TEXT_MAIN}'):
+        with ui.column().classes(f'p-8 {bg_class} {card_effects} {AppStyle.ROUNDED_LARGE} h-full grow min-w-0 overflow-auto {AppStyle.TEXT_MAIN}'):
             yield
+
 
