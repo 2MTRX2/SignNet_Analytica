@@ -1,3 +1,5 @@
+"""
+
 # app/ui/pages/centrality_page.py
 from nicegui import app, ui
 
@@ -28,7 +30,6 @@ def handle_run_analysis():
 
 @ui.refreshable
 def dynamic_parameters_form_ui(app_state: AppState):
-    """Generiert reaktiv Eingabefelder für Metriken, die konfigurierbare Parameter besitzen."""
     if not app_state.selected_measure_names:
         return
 
@@ -68,7 +69,6 @@ def dynamic_parameters_form_ui(app_state: AppState):
 
 @ui.refreshable
 def results_section_ui(app_state: AppState):
-    """Rendert die Ergebnistabelle und Folgeanalysen, sobald Daten vorliegen."""
     if app_state.centrality_results is None:
         return
 
@@ -97,7 +97,6 @@ def results_section_ui(app_state: AppState):
 
 
 def on_measure_selection_changed(e):
-    """Wird gefeuert, wenn der Nutzer Maße auswählt oder abwählt."""
     app_state = get_session_state()
     app_state.selected_measure_names = e.value
     # Parameter-Formular reaktiv neu zeichnen
@@ -105,7 +104,6 @@ def on_measure_selection_changed(e):
 
 
 def centrality_page():
-    """Die Hauptseite für die Zentralitätsanalyse im Browser."""
     app_state = get_session_state()
 
     # Sicherheitsnetz: Wenn im Upload-Bereich kein Netzwerk geladen wurde
@@ -153,4 +151,6 @@ def centrality_page():
 
     # 3. ERGEBNIS-BEREICH (Wird automatisch aktualisiert und eingeblendet)
     results_section_ui(app_state)
+
+    """
     

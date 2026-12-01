@@ -1,3 +1,5 @@
+"""
+
 # app/ui/components/correlation_component.py
 import pandas as pd
 from typing import cast
@@ -11,7 +13,6 @@ from signnet.analysis.correlations.CorrelationRegistry import CorrelationRegistr
 corr_ctrl = CorrelationController()
 
 def highlight_p_values(df: pd.DataFrame, alpha_level: float) -> pd.DataFrame:
-    """Generates a conditional styling matrix for a pandas DataFrame based on statistical significance thresholds."""
     style_df = pd.DataFrame("color: gray;", index=df.index, columns=df.columns)
     for col in df.columns:
         for idx in df.index:
@@ -23,7 +24,6 @@ def highlight_p_values(df: pd.DataFrame, alpha_level: float) -> pd.DataFrame:
 
 
 def handle_correlation_change():
-    """Triggert den Controller bei Parameter-Änderungen und aktualisiert die Sektion."""
 
     app_state = get_session_state()
     
@@ -36,7 +36,6 @@ def handle_correlation_change():
 
 @ui.refreshable
 def correlation_tabs_ui(app_state: AppState):
-    """Rendert die reaktiven Ergebnistabs für Koeffizienten und p-Werte."""
     if app_state.correlation_matrix is None or app_state.p_value_matrix is None:
         return
 
@@ -65,7 +64,6 @@ def correlation_tabs_ui(app_state: AppState):
 
 
 def render_correlation_analysis_ui(app_state: AppState) -> None:
-    """Orchestrates and renders the interactive correlation analysis interface."""
     # KORREKTUR: Validierung gegen shape-Attribut abgesichert (verhindert IndexError bei unberechneten Datensätzen)
     if app_state.centrality_results is None or app_state.centrality_results.shape[1] < 2: # type: ignore
         ui.markdown("Please select and compute at least **two** centrality measures to perform a correlation analysis.").classes(AppStyle.CARD_WARNING + ' text-amber-700 text-sm')
@@ -104,3 +102,5 @@ def render_correlation_analysis_ui(app_state: AppState) -> None:
 
     # Die reaktive Tab-Ergebnis-Sektion einbetten
     correlation_tabs_ui(app_state)
+
+"""

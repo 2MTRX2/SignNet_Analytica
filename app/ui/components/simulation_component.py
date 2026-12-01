@@ -1,3 +1,5 @@
+"""
+
 # app/ui/components/simulation_component.py
 import pandas as pd
 from nicegui import app, ui
@@ -9,7 +11,6 @@ from signnet.analysis.simulation.TopologyRegistry import TopologyRegistry
 sim_ctrl = SimulationController()
 
 def handle_run_simulation():
-    """UI-Handler: Triggert das zeitintensive Simulations-Backend."""
     app_state = get_session_state()
     
     try:
@@ -22,7 +23,6 @@ def handle_run_simulation():
 
 
 def generate_download_bytes(df: pd.DataFrame, app_state: AppState) -> bytes:
-    """Generiert die CSV-Datei inklusive der wissenschaftlichen Metadaten als Header."""
     meta_parts = [
         f"Topo: {app_state.selected_topology}",
         f"N: {app_state.sim_global_parameters.get('n')}", # type: ignore
@@ -39,7 +39,6 @@ def generate_download_bytes(df: pd.DataFrame, app_state: AppState) -> bytes:
 
 @ui.refreshable
 def simulation_results_ui(state: AppState):
-    """Rendert die reaktiven Dashboard-Ergebnisse (Tabs, Tabellen und ECharts)."""
     if state.sim_extremes_results is None or state.sim_gini_results is None:
         return
 
@@ -133,7 +132,6 @@ def simulation_results_ui(state: AppState):
 
 
 def render_simulation_benchmarking_ui(state: AppState) -> None:
-    """Orchestriert das Simulations-Setup-Layout auf dem Dashboard."""
     available_topologies = TopologyRegistry.get_available_topologies()
     
     if not state.selected_topology and available_topologies:
@@ -154,3 +152,5 @@ def render_simulation_benchmarking_ui(state: AppState) -> None:
         
         # Bindet die reaktive Auswertungs-Sektion ein
         simulation_results_ui(state)
+
+"""

@@ -21,7 +21,7 @@ class SimulationController:
         Raises:
             ValueError: If workflow pre-conditions (missing network data or metric filters) are not satisfied.
         """
-        if not app_state.current_network:
+        if not app_state.selected:
             raise ValueError("No network loaded.")
         if not app_state.selected_measure_names:
             raise ValueError("No selected centrality measures.")
