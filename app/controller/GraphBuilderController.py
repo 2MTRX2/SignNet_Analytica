@@ -31,7 +31,7 @@ class GraphBuilderController:
             # Generate HTML graph
             html_string = self.graph_builder_service.build_network_html(bundle.network)
             
-            # Speichert das Ergebnis direkt im übergebenen Bundle (loaded ODER selected)
+            # Save the generated HTML to the bundle for later rendering in the UI
             bundle.visualization_html = html_string
             
         finally:

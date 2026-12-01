@@ -34,7 +34,6 @@ def init_dashboard_page():
                             ui.label('Network Structure').classes(f'text-lg {AppStyle.TEXT_MAIN}')
                             ui.label('Analyze the topological structure and nodes of your networks with centrality measures.').classes(f'text-sm {AppStyle.TEXT_MUTED}')
 
-
                 # Network Dynamics
                 with ui.card().classes(f'p-6 cursor-pointer {AppStyle.HOVER_CARD} {AppStyle.BORDER_CLEAN} {AppStyle.ROUNDED_LARGE}') \
                         .on('click', lambda: ui.navigate.to('/dynamics')):

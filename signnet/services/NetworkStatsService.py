@@ -60,6 +60,16 @@ class NetworkStatsService:
         }
 
     def _compute_balanced_triad_ratio(self, G: nx.Graph) -> float:
+        """Calculates the percentage of structurally balanced triads in the network.
+
+        Args:
+            G (nx.Graph): The NetworkX graph instance whose edges contain a numeric 
+                'sign' attribute (defaults to 1 if omitted).
+
+        Returns:
+            float: The ratio of balanced triads as a percentage (0.0 to 100.0), or 0.0 
+                if the graph contains no triads.
+        """
         # Change to undirected if directed
         U = G.to_undirected() if G.is_directed() else G
 

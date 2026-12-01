@@ -1,5 +1,6 @@
 # GraphBuilderService.py
 from pyvis.network import Network
+import re
 from signnet.adapters.NetworkXAdapter import NetworkXAdapter
 from signnet.models.SignedNetwork import SignedNetwork
 
@@ -9,7 +10,6 @@ class GraphBuilderService:
     """
     Executes graph-to-visual transformations and handles interactive HTML network generation.
     """
-
     def __init__(self):
         pass
 
@@ -53,6 +53,12 @@ class GraphBuilderService:
         
         # HTML content
         html_content = net.generate_html()
+
+        html_content = re.sub(
+            r'<script[^>]*src=["\']lib/bindings/utils\.js["\'][^>]*></script>',
+            '',
+            html_content
+        )
 
         responsive_css = """
         <style>

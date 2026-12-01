@@ -22,7 +22,7 @@ class CentralityController:
             ValueError: If workflow pre-conditions (missing network data or metric filters) are not satisfied.
         """
         # Validation
-        if not app_state.current_network:
+        if not app_state.selected:
             raise ValueError("No network loaded.")
             
         if not app_state.selected_measure_names:
@@ -42,7 +42,7 @@ class CentralityController:
 
             # Service Execution
             df_result = self.centrality_service.execute_centrality_analysis(
-                network=app_state.current_network,
+                network=app_state.selected.network,
                 selected_measures=instantiated_measures
             )
             
