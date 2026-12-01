@@ -40,6 +40,7 @@ class AppState:
     # ==================================================================
     is_loading: bool = False
     is_current: bool = True
+    is_sidebar_collapsed: bool = False
 
     # ------------------------------------------------------------------
     # NETWORK
@@ -69,7 +70,6 @@ class AppState:
     selected_measure_names: Optional[list] = None
     runtime_parameters: Optional[dict] = None
 
-    # Wir benennen das interne Feld um
     centrality_results: Optional[pd.DataFrame] = None
 
     # ------------------------------------------------------------------

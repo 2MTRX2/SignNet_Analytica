@@ -9,6 +9,8 @@ from app.controller.AppState import get_session_state
 from app.controller.LoadingController import LoadingController
 from app. controller.GraphBuilderController import GraphBuilderController
 from signnet.io.LoadingRegistry import REPRESENTATION_REGISTRY, STRATEGY_REGISTRY
+from signnet.io.DatasetRegistry import DatasetRegistry
+
 
 upload_ctrl = LoadingController()
 graph_ctrl = GraphBuilderController()
@@ -28,16 +30,15 @@ def init_library_page():
 
 
             def render_ratio_bar(title: str, ratio_percent: float, fill_class: str, text_class: str):
-                # Wert sicher zwischen 0 und 100 halten
                 pct = max(0.0, min(100.0, ratio_percent))
                     
                 with ui.column().classes('w-full gap-1 mt-2'):
-                    # Kopfzeile mit Titel links und Prozentwert rechts
+                    # Header with name and percentage
                     with ui.row().classes('w-full justify-between items-center'):
                         ui.label(title).classes(f'text-base {AppStyle.TEXT_MAIN}')
                         ui.label(f'{pct:.1f}%').classes(f'text-base {text_class}')
         
-                    # Bar-Hintergrund + farbiger Balken
+                    # Grey bar background and coloured bar
                     with ui.element('div').classes('w-full h-2.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden'):
                         ui.element('div').classes(f'h-full {fill_class} rounded-full transition-all duration-300').style(f'width: {pct}%')
 
@@ -103,7 +104,6 @@ def init_library_page():
                             )
 
 
-            # --- 2. UPLOAD HANDLER ---
             async def handle_upload(event: events.UploadEventArguments):
                 raw_bytes = await event.file.read()
                 pending_file['bytes'] = raw_bytes
@@ -115,7 +115,7 @@ def init_library_page():
                 if ext in ['csv', 'xlsx', 'json']:
                     state.selected_file_type = 'excel' if ext == 'xlsx' else ext
 
-                # Spaltenköpfe IMMER vorab auslesen
+                # Always read the column names
                 try:
                     temp_rep = REPRESENTATION_REGISTRY['Edge List']()
                     fmt = state.selected_file_type.lower()
@@ -132,7 +132,7 @@ def init_library_page():
 
                     render_mapping_fields()
 
-                    # Nur rendern & melden, wenn Edge List gewählt ist
+                    # Only render if edge list is selected
                     if state.selected_repr_type == 'Edge List':
                         ui.notify(f'File "{event.file.name}" received! Please verify columns.', type='info')
                     else:
@@ -142,7 +142,6 @@ def init_library_page():
                     ui.notify(f'Could not read columns: {e}', type='negative')
 
 
-            # --- 3. FINALER IMPORT BEIM KLICK AUF "CHOOSE NETWORK" ---
             def process_and_close():
                 if state.is_directed: 
                     ui.notify('The current implementation does not support directed networks.', type='warning')
@@ -156,8 +155,8 @@ def init_library_page():
                     upload_ctrl.process_upload(file_buffer, state, pending_file["name"])
                     ui.notify('Network successfully loaded!', type='positive')
                     upload_dialog.close()
-                    render_selection_dialog()  # <-- Erst Inhalt + Graph erzeugen
-                    selection_dialog.open()    # <-- Dann Fenster öffnen
+                    render_selection_dialog()  
+                    selection_dialog.open()   
                 except Exception as e:
                     ui.notify(f'Error loading network: {e}', type='negative')
 
@@ -171,15 +170,24 @@ def init_library_page():
                 if state.selected and state.selected.stats:
                     ui.notify(f'Selected "{state.selected.stats.filename}" as active network.', type='positive')
 
+            def handle_predefined_select(dataset_name: str):
+                try:
+                    upload_ctrl.process_predefined_upload(dataset_name, state)
+                    ui.notify(f'Dataset "{dataset_name}" loaded!', type='positive')
+                    render_selection_dialog()
+                    selection_dialog.open()
+                except Exception as e:
+                    ui.notify(f'Error loading dataset "{dataset_name}": {e}', type='negative')
 
-            # --- 4. POP-UP FENSTER (DIALOG) ---
+
+
             with ui.dialog() as upload_dialog, ui.card().classes(f'w-full max-w-2xl p-6 {AppStyle.ROUNDED_LARGE}'):
                 # Kopfzeile
                 with ui.row().classes('w-full justify-between items-center mb-4'):
                     ui.label('Upload Networks').classes(f'text-xl {AppStyle.TEXT_MAIN} {AppStyle.FONT_SANS}')
                     ui.button(icon='close', on_click=upload_dialog.close).props(f'flat round dense {AppStyle.HOVER_NAV}')
 
-                # Drag & Drop Upload-Feld
+                # Drag & Drop Upload-Box
                 ui.upload(
                     label='Drag and drop or choose your network',
                     on_upload=handle_upload,
@@ -187,42 +195,41 @@ def init_library_page():
                     max_files=1
                 ).props('flat bordered accept=.csv,.xlsx,.json').classes(f'w-full {AppStyle.BORDER_CLEAN} {AppStyle.ROUNDED_LARGE}')
 
-                # Konfigurations-Bereich
+                # Configuration of Upload Process
                 with ui.column().classes('w-full gap-4 mt-4'):
-                    # Select Bar für File Types
+                    # File Types
                     ui.select(
                         options=['csv', 'excel', 'json'],
                         label='File Type'
                     ).bind_value(state, 'selected_file_type').classes('w-full')
 
-                    # Radio für Edge List vs. Adjacency Matrix
+                    # Radio for Edge List and Adjacency Matrix
                     with ui.column().classes('gap-1'):
                         ui.label('Representation').classes(f'text-xs {AppStyle.TEXT_MUTED} {AppStyle.FONT_SANS}')
                         ui.radio(
                             options=['Edge List', 'Adjacency Matrix']
                         ).bind_value(state, 'selected_repr_type').props('inline')
 
-                    # Checkbox für Directed
+                    # Checkbox for Directed
                     ui.checkbox('Directed Network').bind_value(state, 'is_directed')
 
-                    # Column Mapping (wird automatisch nur bei "Edge List" eingeblendet)
+                    # Column Mapping 
                     with ui.column().classes('w-full gap-2').bind_visibility_from(
                         state, 'selected_repr_type', value='Edge List'
                     ):
                         ui.separator()
                         ui.label('Column Mapping').classes(f'text-xs {AppStyle.ACCENT_TEXT} {AppStyle.FONT_SANS}')
                         
-                        # Initiales Befüllen der Mapping-Felder
+                        # Intialisation values of the mapping fields
                         mapping_fields_container = ui.column().classes('w-full')
                         render_mapping_fields()
 
-                # Fusszeile mit Buttons
+                # Footer with Cancel and Process Network
                 with ui.row().classes('w-full justify-end gap-2 mt-6'):
                     ui.button('Cancel', on_click=upload_dialog.close).props('flat').props('flat no-caps').classes(f'{AppStyle.ROUNDED_MEDIUM}')
                     ui.button('Process Network', on_click=process_and_close).props('no-caps').classes(f'{AppStyle.ACCENT_TEXT} {AppStyle.ROUNDED_MEDIUM} text-white')
 
 
-            # --- 5. ZWEITES POP-UP FENSTER (SELECTION) ---
             with ui.dialog() as selection_dialog, ui.card().classes(
                 f'w-[90vw] max-w-none h-[85vh] p-6 flex flex-col justify-between {AppStyle.ROUNDED_LARGE} {AppStyle.MAIN_BG}'
             ):
@@ -242,13 +249,38 @@ def init_library_page():
                     ui.button('Select Network', on_click=handle_select_network).props('no-caps').classes(f'{AppStyle.ACCENT_TEXT} {AppStyle.ROUNDED_MEDIUM} text-white')
 
 
+            # Grid for network selection: Upload + Predefined Datasets
+            with ui.grid(columns='1 sm:2 md:3 lg:4').classes('w-full gap-6 mt-4'):
+                
+                # Upload Box
+                with ui.card().props('flat').classes(
+                    f'p-6 cursor-pointer {AppStyle.HOVER_CARD} '
+                    f'border-2 border-dashed border-gray-300 {AppStyle.ROUNDED_LARGE} items-center justify-center min-h-[180px]'
+                ).on('click', upload_dialog.open):
+                    with ui.column().classes('items-center justify-center gap-2 py-4 text-center'):
+                        ui.icon('add', size='xl').classes(AppStyle.ACCENT_TEXT)
+                        ui.label('Upload Networks').classes(f'text-lg {AppStyle.TEXT_MAIN} {AppStyle.FONT_SANS}')
+                        ui.label('Import a new network dataset').classes(f'text-sm {AppStyle.TEXT_MUTED} {AppStyle.FONT_SANS}')
 
-            # --- 6. UPLOAD-KARTE AUF DER LIBRARY-SEITE ---
-            with ui.card().props('flat').classes(
-                f'p-6 cursor-pointer {AppStyle.HOVER_CARD} '
-                f'border-2 border-dashed border-gray-300 {AppStyle.ROUNDED_LARGE} items-center justify-center'
-            ).on('click', upload_dialog.open):
-                with ui.column().classes('items-center justify-center gap-2 py-4'):
-                    ui.icon('add', size='xl').classes(AppStyle.ACCENT_TEXT)
-                    ui.label('Upload Networks').classes(f'text-lg {AppStyle.TEXT_MAIN} {AppStyle.FONT_SANS}')
-                    ui.label('Import a new network dataset').classes(f'text-sm {AppStyle.TEXT_MUTED} {AppStyle.FONT_SANS}')
+                # Predefined Datasets
+                for dataset_name in DatasetRegistry.get_available_names(): 
+                    info = DatasetRegistry.get_info(dataset_name)
+                    
+                    with ui.card().classes(
+                        f'p-6 cursor-pointer {AppStyle.HOVER_CARD} {AppStyle.CARD_BG} {AppStyle.BORDER_CLEAN} {AppStyle.ROUNDED_LARGE}'
+                        f'{AppStyle.BORDER_CLEAN} {AppStyle.ROUNDED_LARGE} justify-between min-h-[180px]'
+                    ).on('click', lambda _, name=dataset_name: handle_predefined_select(name)):
+                        
+                        with ui.column().classes('w-full gap-1'):
+                            with ui.row().classes('w-full justify-between items-center'):
+                                ui.icon('hub', size='md').classes(AppStyle.ACCENT_TEXT)
+                                # Badge for representation type
+                                ui.label(info.representation_type).classes(
+                                    f'text-xs px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-700 {AppStyle.TEXT_MUTED}'
+                                )
+                            
+                            ui.label(dataset_name).classes(f'text-lg mt-2 {AppStyle.TEXT_MAIN} {AppStyle.FONT_SANS}')
+                            
+                            if getattr(info, 'description', None):
+                                ui.label(info.description).classes(f'text-sm {AppStyle.TEXT_MUTED} line-clamp-2')
+

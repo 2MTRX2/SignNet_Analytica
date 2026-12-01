@@ -94,7 +94,15 @@ class LoadingController:
 
 
     def commit_loaded_network(self, app_state: AppState) -> None:
-        """The loaded network is selected as the active network."""
+        """Commits the staged network bundle as the active network in the current session.
+
+        Args:
+            app_state (AppState): The session-isolated state model containing the staged 
+                network bundle to be activated.
+
+        Raises:
+            ValueError: If no loaded network bundle is present in the session state.
+        """
         if not app_state.loaded:
             raise ValueError("No loaded network available to select.")
                 
