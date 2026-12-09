@@ -23,12 +23,27 @@ class AppStyle:
     TEXT_MAIN = 'text-slate-900'
     TEXT_MUTED = 'text-slate-500'
     TEXT_NAV = 'text-slate-700'
+
+    SECTION_LABEL = f'text-[11px] tracking-wider {TEXT_MUTED}'
     
-    # --- BORDERS & SHADOWS (APPLE CLEAN) ---
+    # --- BORDERS & SHADOWS  ---
     BORDER_CLEAN = 'border border-slate-200/60'
     SHADOW_SMOOTH = 'shadow-sm shadow-slate-100'
     ROUNDED_LARGE = 'rounded-2xl'  
     ROUNDED_MEDIUM = 'rounded-xl'  
+
+    # Divider Styles
+    DIVIDER = 'border-slate-200/70'
+    DIVIDER_SOFT = 'border-slate-100'
+    ROW_DIVIDED = f'border-b {DIVIDER_SOFT} last:border-b-0'
+
+    # Scrollbar Styles
+    THIN_SCROLL_CSS = """
+    .thin-scroll { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    """
     
     # --- TYPOGRAPHY (FONT STACKS) ---
     FONT_SANS = (

@@ -11,7 +11,7 @@ from app.ui.components.sidebar_stats_component import render_sidebar_stats
 # NAVIGATION
 # ==================================================================
 @contextmanager
-def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = None):
+def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = None, content_padding: str = "p-8",):
     """Provides a shared, responsive application layout for NiceGUI pages.
 
     Args:
@@ -26,7 +26,9 @@ def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = 
             elements can be rendered inside the page body.
     """
     bg_class = content_bg if content_bg else AppStyle.MAIN_BG
-    ui.query('body').classes(AppStyle.MAIN_BG)
+    ui.add_css(AppStyle.THIN_SCROLL_CSS)
+    ui.query('body').classes(f'{AppStyle.MAIN_BG} overflow-hidden m-0 p-0')
+    ui.query('.nicegui-content').classes('p-0 m-0 w-full h-screen')
     state = get_session_state()
 
     if not hasattr(state, 'is_sidebar_collapsed'):
@@ -37,7 +39,7 @@ def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = 
         # Sidebar
         sidebar = ui.column().classes(
             f'{AppStyle.SIDEBAR_BG} {AppStyle.BORDER_CLEAN} {AppStyle.ROUNDED_LARGE} '
-            f'p-6 w-64 h-full shrink-0 overflow-y-auto overflow-x-hidden {AppStyle.SHADOW_SMOOTH} transition-all duration-300'
+            f'p-6 w-64 h-full shrink-0 overflow-y-auto overflow-x-hidden thin-scroll {AppStyle.SHADOW_SMOOTH} transition-all duration-300'
         )
 
         with sidebar:
@@ -144,7 +146,7 @@ def shared_layout(title: str = "SignNet Analytica", content_bg: Optional[str] = 
         is_white = bg_class == AppStyle.MAIN_BG
         card_effects = f'{AppStyle.BORDER_CLEAN} {AppStyle.SHADOW_SMOOTH}' if is_white else ''
         
-        with ui.column().classes(f'p-8 {bg_class} {card_effects} {AppStyle.ROUNDED_LARGE} h-full grow min-w-0 overflow-auto {AppStyle.TEXT_MAIN}'):
+        with ui.column().classes(f'{content_padding} {bg_class} {card_effects} {AppStyle.ROUNDED_LARGE} h-full grow min-w-0 overflow-auto thin-scroll {AppStyle.TEXT_MAIN}'):
             yield
 
 
