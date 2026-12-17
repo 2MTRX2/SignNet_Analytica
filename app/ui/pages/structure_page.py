@@ -1,34 +1,36 @@
 # structure_page.py
-import inspect
 import numpy as np
-import pandas as pd
 from nicegui import run, ui
 
 from app.ui.layout import shared_layout
 from app.ui.AppStyle import AppStyle
+from app.ui.components.no_network_selected import render_no_network_selected
+from app.ui.components.centrality_param import render_centrality_parameter_inputs
+from app.ui.components.data_table import render_dataframe_table
+from app.ui.components.bar_chart import render_top_abs_bar_chart
+from app.ui.components.collapsible_sidebar import bind_collapsible_column
+from app.ui.components.table_download import add_table_download_button
+from app.ui.components.scatter_chart import SCATTER_MODES, render_scatter_chart
 from app.controller.AppState import get_session_state
 from app.controller.CentralityController import CentralityController
 from signnet.analysis.centrality.CentralityRegistry import CentralityRegistry
+from signnet.services.GraphBuilderService import GraphBuilderService
 
-# Column Widths 
-LEFT_OPEN = 'w-[20%]'
-LEFT_CLOSED = 'w-12 py-3 items-center'
-RIGHT_OPEN = 'w-[25%]'
-RIGHT_CLOSED = 'w-12 py-3 items-center'
 
-CHART_HEIGHT = 'h-[320px]'
-TABLE_HEIGHT = 'h-[440px]'
-
+# Streichen!!
 def _compute_gini(values: np.ndarray) -> float:
     """Berechnet den Gini-Koeffizienten für ein 1D-Array."""
-    arr = np.abs(np.asarray(values, dtype=float))
+    arr = np.abs(np.asarray(values, dtype=float)).ravel()
     arr = arr[~np.isnan(arr)]
     if arr.size == 0 or np.all(arr == 0):
         return 0.0
-    arr = np.sort(arr)
+    arr.sort()
     n = arr.size
-    index = np.arange(1, n + 1)
-    return float(np.sum((2 * index - n - 1) * arr) / (n * np.sum(arr)))
+    index = np.arange(1, n + 1, dtype=float)
+    total = float(arr.sum())
+    return float(((2.0 * index - n - 1.0) * arr).sum() / (n * total))
+
+
 
 
 
@@ -38,7 +40,8 @@ def init_structure_page():
     async def structure_page():
         await ui.context.client.connected()
         state = get_session_state()
-        controller = CentralityController()
+        centrality_ctrl = CentralityController()
+        graph_builder = GraphBuilderService()
         ui.add_css(AppStyle.THIN_SCROLL_CSS)
 
         with shared_layout(content_padding='p-0'):
@@ -48,19 +51,7 @@ def init_structure_page():
             # GUARD: NO NETWORK SELECTED
             # ==============================================================
             if not state.selected or not state.selected.network:
-                with ui.column().classes('w-full h-full items-center justify-center text-center gap-3'):
-                    ui.icon('hub', size='xl').classes(AppStyle.ACCENT_TEXT)
-                    ui.label('No Active Network Selected').classes(f'text-lg {AppStyle.TEXT_MAIN}')
-                    ui.label('Please select or upload a signed network in the Network Library first.').classes(
-                        f'text-sm {AppStyle.TEXT_MUTED}'
-                    )
-                    ui.button(
-                        'Go to Network Library',
-                        icon='local_library',
-                        on_click=lambda: ui.navigate.to('/library'),
-                    ).props('no-caps').classes(
-                        f'{AppStyle.ACCENT} text-white {AppStyle.HOVER_ACCENT} {AppStyle.ROUNDED_MEDIUM} px-5 py-2 mt-2'
-                    )
+                render_no_network_selected()
                 return
 
             # ==============================================================
@@ -75,7 +66,7 @@ def init_structure_page():
                 # COLUMN 1: PARAMETERS
                 # ----------------------------------------------------------
                 left_col = ui.column().classes(
-                    f'{LEFT_OPEN} shrink-0 self-stretch min-h-0 gap-0 border-r {AppStyle.DIVIDER} '
+                    f'{AppStyle.STRUCTURE_PAGE_LEFT_OPEN} shrink-0 self-stretch min-h-0 gap-0 border-r {AppStyle.DIVIDER} '
                     f'transition-all duration-300 overflow-hidden no-wrap'
                 )
                 with left_col:
@@ -105,72 +96,12 @@ def init_structure_page():
 
                         params_container = ui.column().classes('w-full gap-0')
 
-                    def set_param(measure: str, name: str, value, cast=None):
-                        assert state.runtime_parameters is not None
-                        params = state.runtime_parameters.setdefault(measure, {})
-                        if value is None or value == '':
-                            params.pop(name, None)
-                        else:
-                            params[name] = cast(value) if cast else value
-
-                    def render_parameter_inputs():
-                        params_container.clear()
-                        with params_container:
-                            if not state.selected_measure_names:
-                                ui.label('Select centralitymeasures above to configure runtime parameters.').classes(
-                                    f'text-xs {AppStyle.TEXT_MUTED} italic'
-                                )
-                                return
-
-                            ui.label('Centrality Measure Parameters').classes(f'{AppStyle.SECTION_LABEL} pb-1')
-                            for m_name in state.selected_measure_names:
-                                try:
-                                    m_cls = CentralityRegistry.get_measure_class(m_name)
-                                    sig = inspect.signature(m_cls.__init__)
-                                    init_params = [
-                                        p for p in sig.parameters.values()
-                                        if p.name != 'self'
-                                        and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
-                                    ]
-                                except Exception:
-                                    continue
-                                if not init_params:
-                                    continue
-                                assert state.runtime_parameters is not None
-                                state.runtime_parameters.setdefault(m_name, {})
-                                with ui.column().classes(f'w-full py-2 gap-1.5 {AppStyle.ROW_DIVIDED} border-t-0'):
-                                    ui.label(m_name).classes(f'text-xs font-medium {AppStyle.TEXT_MAIN}')
-                                    for param in init_params:
-                                        default_val = None if param.default is inspect.Parameter.empty else param.default
-                                        current_val = state.runtime_parameters[m_name].get(param.name, default_val)
-
-                                        if isinstance(default_val, bool):
-                                            ui.checkbox(
-                                                param.name,
-                                                value=bool(current_val),
-                                                on_change=lambda e, mn=m_name, pn=param.name: set_param(mn, pn, e.value, bool),
-                                            ).props('dense').classes('text-xs')
-                                        elif isinstance(default_val, (int, float)):
-                                            cast = int if isinstance(default_val, int) else float
-                                            ui.number(
-                                                label=param.name,
-                                                value=current_val,
-                                                step=1 if cast is int else 0.05,
-                                                on_change=lambda e, mn=m_name, pn=param.name, c=cast: set_param(mn, pn, e.value, c),
-                                            ).props('dense outlined').classes('w-full text-xs')
-                                        else:
-                                            ui.input(
-                                                label=param.name,
-                                                value='' if current_val is None else str(current_val),
-                                                on_change=lambda e, mn=m_name, pn=param.name: set_param(mn, pn, e.value),
-                                            ).props('dense outlined').classes('w-full text-xs')
-
                     def on_measures_change(e):
                         state.selected_measure_names = list(e.value) if e.value else []
-                        render_parameter_inputs()
+                        render_centrality_parameter_inputs(params_container, state)
 
                     measure_select.on_value_change(on_measures_change)
-                    render_parameter_inputs()
+                    render_centrality_parameter_inputs(params_container, state)
 
                     left_footer = ui.column().classes(f'w-full p-3 border-t {AppStyle.DIVIDER} shrink-0')
                     with left_footer:
@@ -182,45 +113,107 @@ def init_structure_page():
                 # ----------------------------------------------------------
                 # COLUMN 2: CHART + TABLE
                 # ----------------------------------------------------------
+                def _panel_container(
+                    title: str,
+                    icon: str,
+                    height_cls: str,
+                    with_divider: bool = True,
+                    centered: bool = True,
+                    resizable: bool = True,
+                ) -> tuple[ui.row, ui.column]:
+                    """Erzeugt einen einheitlichen Sektionsrahmen und gibt (header_row, body_container) zurück."""
+                    divider = f'border-b {AppStyle.DIVIDER}' if with_divider else ''
+                    overflow_cls = 'resize-y overflow-auto min-h-[240px] max-h-[85vh]' if resizable else 'overflow-hidden'
+                    panel = ui.column().classes(f'w-full {height_cls} shrink-0 p-3 gap-0 {divider} {overflow_cls} no-wrap')
+                    if resizable:
+                        panel.style('direction: rtl')
+
+                    with panel:
+                        header = ui.row().classes('w-full items-center justify-between mb-1 shrink-0 no-wrap')
+                        if resizable:
+                            header.style('direction: ltr')
+                        with header:
+                            with ui.row().classes('items-center gap-2 no-wrap'):
+                                ui.icon(icon, size='xs').classes(AppStyle.ACCENT_TEXT)
+                                ui.label(title).classes(f'text-sm font-medium {AppStyle.TEXT_MAIN}')
+                        body_align = 'items-center justify-center' if centered else 'relative overflow-hidden'
+                        body = ui.column().classes(f'w-full grow min-h-0 {body_align}')
+                        if resizable:
+                            body.style('direction: ltr')
+                    return header, body
+
                 center_col = ui.column().classes(
                     'flex-1 min-w-0 self-stretch min-h-0 gap-0 overflow-y-auto overflow-x-hidden thin-scroll no-wrap'
                 )
                 with center_col:
-                    # Chart
-                    with ui.column().classes(
-                        f'w-full {CHART_HEIGHT} shrink-0 p-3 gap-0 border-b {AppStyle.DIVIDER} overflow-hidden no-wrap'
-                    ):
-                        with ui.row().classes('w-full items-center justify-between mb-1 shrink-0 no-wrap'):
-                            with ui.row().classes('items-center gap-2 no-wrap'):
-                                ui.icon('bar_chart', size='xs').classes(AppStyle.ACCENT_TEXT)
-                                ui.label('Centrality Distribution').classes(
-                                    f'text-sm font-medium {AppStyle.TEXT_MAIN}'
-                                )
-                            chart_measure_select = ui.select(options=[], label='Metric').props(
-                                'dense outlined'
-                            ).classes('w-44')
-                        chart_container = ui.column().classes(
-                            'w-full grow min-h-0 items-center justify-center'
-                        )
+                    graph_header, centrality_graph_container = _panel_container(
+                        'Graph', 'account_tree', AppStyle.STRUCTURE_PAGE_TABLE_HEIGHT
+                    )
+                    with graph_header:
+                        chart_measure_select = ui.select(options=[], label='Metric').props(
+                            'dense outlined'
+                        ).classes('w-44')
 
-                    # Table
-                    with ui.column().classes(f'w-full {TABLE_HEIGHT} shrink-0 p-3 gap-0 overflow-hidden no-wrap'):
-                        with ui.row().classes('w-full items-center justify-between mb-1 shrink-0 no-wrap'):
-                            with ui.row().classes('items-center gap-2 no-wrap'):
-                                ui.icon('table_chart', size='xs').classes(AppStyle.ACCENT_TEXT)
-                                ui.label('Node Centrality Table').classes(
-                                    f'text-sm font-medium {AppStyle.TEXT_MAIN}'
-                                )
-                            search_input = ui.input(placeholder='Filter nodes...').props(
+                    _, centrality_distribution_container = _panel_container(
+                        'Centrality Distribution', 'bar_chart', AppStyle.STRUCTURE_PAGE_CHART_HEIGHT
+                    )
+
+                    table_header, centrality_table_container = _panel_container(
+                        'Centrality Table', 'table_chart', AppStyle.STRUCTURE_PAGE_TABLE_HEIGHT, centered=False
+                    )
+
+
+
+                    with table_header:
+                        with ui.row().classes('items-center gap-1 no-wrap'):
+                            centrality_search_input = ui.input(placeholder='Filter nodes...').props(
                                 'dense outlined clearable'
                             ).classes('w-48')
-                        table_container = ui.column().classes('w-full grow min-h-0 relative overflow-hidden')
+                            add_table_download_button(
+                                lambda: state.centrality_results,
+                                filename='centrality_results.csv',
+                                index_label='Node',
+                                filter_input=centrality_search_input,
+                            )
+
+
+
+                    scatter_header, scatter_body = _panel_container(
+                        'Scatter Plot', 'grain', AppStyle.STRUCTURE_PAGE_TABLE_HEIGHT
+                    )
+                    with scatter_header:
+                        scatter_mode_toggle = ui.toggle(
+                            SCATTER_MODES,
+                            value='support',
+                        ).props('dense unelevated size=sm')
+
+                    with scatter_body:
+                        scatter_plot_area = ui.column().classes('w-full grow min-h-0 items-center justify-center')
+                        with ui.row().classes('w-full items-center justify-center gap-3 pt-1 shrink-0 no-wrap'):
+                            scatter_x_select = ui.select(
+                                options=[],
+                                label='Centrality (X / Size)',
+                            ).props('dense outlined').classes('w-48')
+                            scatter_y_select = ui.select(
+                                options=[],
+                                label='Centrality (Y)',
+                            ).props('dense outlined').classes('w-48')
+
+
+                    corr_header, centrality_correlation_container = _panel_container(
+                        'Correlation Table',
+                        'view_module',
+                        AppStyle.STRUCTURE_PAGE_TABLE_HEIGHT,
+                        with_divider=False,
+                        centered=False,
+                    )
+
 
                 # ----------------------------------------------------------
                 # COLUMN 3: EXTREMES & GINI
                 # ----------------------------------------------------------
                 right_col = ui.column().classes(
-                    f'{RIGHT_OPEN} shrink-0 self-stretch min-h-0 gap-0 border-l {AppStyle.DIVIDER} '
+                    f'{AppStyle.STRUCTURE_PAGE_RIGHT_OPEN} shrink-0 self-stretch min-h-0 gap-0 border-l {AppStyle.DIVIDER} '
                     f'transition-all duration-300 overflow-hidden no-wrap'
                 )
                 with right_col:
@@ -243,89 +236,36 @@ def init_structure_page():
                     )
 
             # ==============================================================
-            # RENDER-FUNKTIONEN
+            # RENDER FUNCTIONS
             # ==============================================================
-            def render_chart(metric_col: str | None = None):
-                chart_container.clear()
+            def render_centrality_graph(metric: str | None) -> None:
+                centrality_graph_container.clear()
+                bundle = state.selected
                 df = state.centrality_results
-                if df is None or df.empty:
-                    with chart_container:
-                        ui.label('Run centrality analysis to view distribution chart.').classes(
-                            f'text-sm {AppStyle.TEXT_MUTED}'
-                        )
+                if not metric or bundle is None or df is None or df.empty:
                     return
 
-                col = metric_col if (metric_col and metric_col in df.columns) else df.columns[0]
-                series = df[col].dropna()
-                # Top 20 Knoten nach absolutem Wert
-                top_series = series.reindex(series.abs().sort_values(ascending=False).index).head(20)
-                categories = [str(idx) for idx in top_series.index]
-                values = [
-                    {
-                        'value': round(float(v), 4),
-                        'itemStyle': {
-                            'color': AppStyle.EDGE_POSITIVE_HEX if v >= 0 else AppStyle.EDGE_NEGATIVE_HEX,
-                            'borderRadius': [4, 4, 0, 0] if v >= 0 else [0, 0, 4, 4],
-                        },
-                    }
-                    for v in top_series.values
-                ]
-                with chart_container:
-                    ui.echart({
-                        'tooltip': {'trigger': 'axis', 'axisPointer': {'type': 'shadow'}},
-                        'grid': {'left': '2%', 'right': '2%', 'top': '6%', 'bottom': '2%', 'containLabel': True},
-                        'xAxis': {
-                            'type': 'category',
-                            'data': categories,
-                            'axisLabel': {'rotate': 35, 'fontSize': 11, 'color': '#64748b'},
-                        },
-                        'yAxis': {
-                            'type': 'value',
-                            'axisLabel': {'fontSize': 11, 'color': '#64748b'},
-                            'splitLine': {'lineStyle': {'color': '#f1f5f9'}},
-                        },
-                        'series': [{'name': col, 'type': 'bar', 'data': values}],
-                    }).classes('w-full h-full')
+                graph_html = graph_builder.build_centrality_network_html(
+                    network=bundle.network,
+                    centrality_df=df,
+                    metric_name=metric,
+                )
+                with centrality_graph_container:
+                    iframe = ui.element('iframe').classes('w-full h-full border-0')
+                    iframe._props['srcdoc'] = graph_html
 
-            chart_measure_select.on_value_change(lambda e: render_chart(e.value))
 
-            def render_table():
-                table_container.clear()
-                df = state.centrality_results
-                if df is None or df.empty:
-                    with table_container:
-                        with ui.column().classes('absolute inset-0 items-center justify-center'):
-                            ui.label('No centrality results calculated yet.').classes(
-                                f'text-sm {AppStyle.TEXT_MUTED}'
-                            )
-                    return
+            def on_chart_measure_change(e) -> None:
+                render_centrality_graph(e.value)
+                render_top_abs_bar_chart(
+                    centrality_distribution_container,
+                    state.centrality_results,
+                    e.value,
+                    empty_text='Run centrality analysis to view distribution chart.',
+                )
 
-                df_display = df.copy()
-                df_display.insert(0, 'Node', df_display.index.astype(str))
-                for col in df.columns:
-                    if pd.api.types.is_numeric_dtype(df_display[col]):
-                        df_display[col] = df_display[col].round(5)
+            chart_measure_select.on_value_change(on_chart_measure_change)
 
-                columns = [
-                    {
-                        'name': col,
-                        'label': col,
-                        'field': col,
-                        'sortable': True,
-                        'align': 'left' if col == 'Node' else 'right',
-                    }
-                    for col in df_display.columns
-                ]
-                rows = df_display.to_dict(orient='records')
-
-                with table_container:
-                    tbl = ui.table(
-                        columns=columns,
-                        rows=rows,
-                        row_key='Node',
-                        pagination={'rowsPerPage': 15, 'sortBy': df.columns[0], 'descending': True},
-                    ).props('flat dense sticky-header').classes('absolute inset-0 text-xs thin-scroll')
-                    tbl.bind_filter_from(search_input, 'value')
 
             def render_right_insights():
                 right_body.clear()
@@ -385,66 +325,88 @@ def init_structure_page():
                                         f'font-mono font-medium {AppStyle.EDGE_NEGATIVE_TEXT}'
                                     )
 
+            def update_scatter_view() -> None:
+                mode = str(scatter_mode_toggle.value or 'support')
+                scatter_y_select.set_visibility(mode == 'compare')
+                render_scatter_chart(
+                    scatter_plot_area,
+                    state.selected.network if state.selected else None,
+                    state.centrality_results,
+                    mode=mode,
+                    x_col=scatter_x_select.value,
+                    y_col=scatter_y_select.value,
+                )
+
+            scatter_mode_toggle.on_value_change(lambda _: update_scatter_view())
+            scatter_x_select.on_value_change(lambda _: update_scatter_view())
+            scatter_y_select.on_value_change(lambda _: update_scatter_view())
+
             def refresh_all_outputs():
                 df = state.centrality_results
                 if df is not None and not df.empty:
                     cols = list(df.columns)
-                    chart_measure_select.set_options(cols)
-                    if chart_measure_select.value not in cols:
-                        chart_measure_select.set_value(cols[0])
-                    render_chart(chart_measure_select.value)
+                    default_x = chart_measure_select.value if chart_measure_select.value in cols else cols[0]
+                    default_sx = scatter_x_select.value if scatter_x_select.value in cols else cols[0]
+                    fallback_y = cols[1] if len(cols) > 1 else cols[0]
+                    default_sy = scatter_y_select.value if scatter_y_select.value in cols else fallback_y
+
+                    chart_measure_select.set_options(cols, value=default_x)
+                    scatter_x_select.set_options(cols, value=default_sx)
+                    scatter_y_select.set_options(cols, value=default_sy)
+
+                    render_centrality_graph(default_x)
+                    render_top_abs_bar_chart(
+                        centrality_distribution_container,
+                        df,
+                        default_x,
+                        empty_text='Run centrality analysis to view distribution chart.',
+                    )
                 else:
-                    render_chart(None)
-                render_table()
-                render_right_insights()
+                    render_centrality_graph(None)
+                    render_top_abs_bar_chart(
+                        centrality_distribution_container,
+                        None,
+                        empty_text='Run centrality analysis to view distribution chart.',
+                    )
+
+                update_scatter_view()
+                render_dataframe_table(
+                    centrality_table_container,
+                    df,
+                    filter_input=centrality_search_input,
+                    empty_text='No centrality results calculated yet.',
+                )
+
+                # render_benchmark_insights(right_body, state)
 
             # ==============================================================
-            # EINKLAPPEN VON SPALTE 1 UND 3
+            # COLLAPSE COL 1 AND 3
             # ==============================================================
-            def apply_column_collapse():
-                if panel_state['left_collapsed']:
-                    left_col.classes(remove=LEFT_OPEN, add=LEFT_CLOSED)
-                    left_header.classes(remove='justify-between px-3 pt-3', add='justify-center')
-                    left_title.set_visibility(False)
-                    left_body.set_visibility(False)
-                    left_footer.set_visibility(False)
-                    left_toggle_btn.props('icon=chevron_right')
-                else:
-                    left_col.classes(remove=LEFT_CLOSED, add=LEFT_OPEN)
-                    left_header.classes(remove='justify-center', add='justify-between px-3 pt-3')
-                    left_title.set_visibility(True)
-                    left_body.set_visibility(True)
-                    left_footer.set_visibility(True)
-                    left_toggle_btn.props('icon=chevron_left')
-
-                if panel_state['right_collapsed']:
-                    right_col.classes(remove=RIGHT_OPEN, add=RIGHT_CLOSED)
-                    right_header.classes(remove='justify-between px-3 pt-3', add='justify-center')
-                    right_title.set_visibility(False)
-                    right_body.set_visibility(False)
-                    right_toggle_btn.props('icon=chevron_left')
-                else:
-                    right_col.classes(remove=RIGHT_CLOSED, add=RIGHT_OPEN)
-                    right_header.classes(remove='justify-center', add='justify-between px-3 pt-3')
-                    right_title.set_visibility(True)
-                    right_body.set_visibility(True)
-                    right_toggle_btn.props('icon=chevron_right')
-
-            def toggle_left():
-                panel_state['left_collapsed'] = not panel_state['left_collapsed']
-                apply_column_collapse()
-                ui.run_javascript('setTimeout(() => window.dispatchEvent(new Event("resize")), 350)')
-
-            def toggle_right():
-                panel_state['right_collapsed'] = not panel_state['right_collapsed']
-                apply_column_collapse()
-                ui.run_javascript('setTimeout(() => window.dispatchEvent(new Event("resize")), 350)')
-
-            left_toggle_btn.on_click(toggle_left)
-            right_toggle_btn.on_click(toggle_right)
+            bind_collapsible_column(
+                col=left_col,
+                header=left_header,
+                toggle_btn=left_toggle_btn,
+                content_elements=(left_title, left_body, left_footer),
+                open_classes=AppStyle.STRUCTURE_PAGE_LEFT_OPEN,
+                closed_classes=AppStyle.STRUCTURE_PAGE_LEFT_CLOSED,
+                side='left',
+                state_dict=panel_state,
+                state_key='left_collapsed',
+            )
+            bind_collapsible_column(
+                col=right_col,
+                header=right_header,
+                toggle_btn=right_toggle_btn,
+                content_elements=(right_title, right_body),
+                open_classes=AppStyle.STRUCTURE_PAGE_RIGHT_OPEN,
+                closed_classes=AppStyle.STRUCTURE_PAGE_RIGHT_CLOSED,
+                side='right',
+                state_dict=panel_state,
+                state_key='right_collapsed',
+            )
 
             # ==============================================================
-            # ANALYSE AUSFÜHREN
+            # EXECUTE ANALYSIS
             # ==============================================================
             async def handle_run_analysis():
                 if not state.selected_measure_names:
@@ -454,7 +416,7 @@ def init_structure_page():
                 run_btn.disable()
                 run_btn.props('loading')
                 try:
-                    await run.io_bound(controller.run_analysis, state)
+                    await run.io_bound(centrality_ctrl.run_analysis, state)
                     refresh_all_outputs()
                     ui.notify('Centrality analysis completed.', type='positive')
                 except ValueError as err:

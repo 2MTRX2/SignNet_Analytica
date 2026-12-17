@@ -85,3 +85,11 @@ class AppStyle:
         'active:scale-[0.99] active:duration-100'
     )
 
+    # --- Structure Page ---
+    STRUCTURE_PAGE_LEFT_OPEN = 'w-[20%]'
+    STRUCTURE_PAGE_LEFT_CLOSED = 'w-12 py-3 items-center'
+    STRUCTURE_PAGE_RIGHT_OPEN = 'w-[25%]'
+    STRUCTURE_PAGE_RIGHT_CLOSED = 'w-12 py-3 items-center'
+
+    STRUCTURE_PAGE_CHART_HEIGHT = 'h-[320px]'
+    STRUCTURE_PAGE_TABLE_HEIGHT = 'h-[440px]'
